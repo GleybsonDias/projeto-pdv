@@ -5,22 +5,12 @@ import MainLayout from "./layouts/MainLayout";
 import { AuthProvider } from "./contexts/AuthContext";
 import { Toaster } from "react-hot-toast";
 
-// Importação das novas páginas
+// Importação das páginas
+import Dashboard from "./pages/Dashboard";
 import FrenteCaixa from "./pages/FrenteCaixa";
 import Produtos from "./pages/Produtos";
 import Clientes from "./pages/Clientes";
 import Usuarios from "./pages/Usuarios";
-
-const Dashboard = () => {
-  return (
-    <div className="h-full flex flex-col items-center justify-center bg-slate-900/50 border border-slate-800 border-dashed rounded-2xl">
-      <h1 className="text-3xl font-bold text-slate-300">Dashboard do PDV</h1>
-      <p className="text-slate-500 mt-2">
-        Os gráficos e relatórios aparecerão aqui.
-      </p>
-    </div>
-  );
-};
 
 export default function App() {
   return (
@@ -33,6 +23,16 @@ export default function App() {
           {/* Rotas Protegidas */}
           <Route
             path="/"
+            element={
+              <PrivateRoute>
+                <MainLayout>
+                  <Dashboard />
+                </MainLayout>
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="/dashboard"
             element={
               <PrivateRoute>
                 <MainLayout>

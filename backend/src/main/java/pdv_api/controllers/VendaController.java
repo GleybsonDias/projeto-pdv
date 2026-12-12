@@ -1,5 +1,8 @@
 package pdv_api.controllers;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import pdv_api.dtos.DashboardResumoDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -25,5 +28,17 @@ public class VendaController {
     public ResponseEntity<Venda> criar(@RequestBody Venda venda) {
         Venda novaVenda = vendaService.salvar(venda);
         return ResponseEntity.status(HttpStatus.CREATED).body(novaVenda);
+    }
+
+    @GetMapping("/resumo")
+    public ResponseEntity<DashboardResumoDTO> obterResumoDashboard() {
+        return ResponseEntity.ok(vendaService.obterResumoDashboard());
+    }
+
+    @GetMapping("/resumo/pagamentos")
+    public ResponseEntity<List<DashboardResumoDTO.FormaPagamentoResumo>> obterResumoPagamentos(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
+        return ResponseEntity.ok(vendaService.obterResumoPagamentosPorPeriodo(dataInicio, dataFim));
     }
 }
