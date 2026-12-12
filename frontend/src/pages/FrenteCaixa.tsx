@@ -2,6 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { api } from "../services/api";
 import { toast } from "react-hot-toast";
+import ModalComprovante, {
+  type DadosComprovante,
+} from "../components/pdv/ModalComprovante";
 
 // Importação dos nossos novos componentes visuais!
 import ModalFecharCaixa from "../components/pdv/ModalFecharCaixa";
@@ -40,6 +43,8 @@ export default function FrenteCaixa() {
   const [formaPagamento, setFormaPagamento] = useState("DINHEIRO");
   const [processando, setProcessando] = useState(false);
   const [modalFecharCaixa, setModalFecharCaixa] = useState(false);
+  const [comprovanteVenda, setComprovanteVenda] =
+    useState<DadosComprovante | null>(null);
 
   // ================= EFEITOS =================
   useEffect(() => {
@@ -209,6 +214,32 @@ export default function FrenteCaixa() {
         }),
       );
 
+      setComprovanteVenda({
+        vendaId: vendaCriada.id,
+        dataHora: vendaCriada.criadoEm || new Date().toISOString(),
+        clienteNome: vendaCriada.cliente?.nome ?? null,
+        clienteCpf: vendaCriada.cliente?.cpf ?? null,
+        operadorNome:
+          vendaCriada.caixa?.usuario?.nome ||
+          usuario?.displayName ||
+          usuario?.email ||
+          "Operador",
+        caixaId: caixaAtivo.id,
+        formaPagamento: vendaCriada.formaPagamento || formaPagamento,
+        statusPagamento: vendaCriada.statusPagamento || "APROVADO",
+        valorTotal: total,
+        itens: carrinho.map((item) => ({
+          nome: item.produto.nome,
+          quantidade: item.quantidade,
+          precoUnitario: item.produto.preco,
+          subtotal: item.produto.preco * item.quantidade,
+        })),
+      });
+
+      setModalPagamento(false);
+      setCarrinho([]);
+      toast.success("Venda finalizada com sucesso! 🎉");
+
       setModalPagamento(false);
       setCarrinho([]);
       toast.success("Venda finalizada com sucesso! 🎉");
@@ -318,6 +349,14 @@ export default function FrenteCaixa() {
           onClose={() => setModalFecharCaixa(false)}
           onConfirmarFechamento={confirmarFechamentoCaixa}
           processando={processandoCaixa}
+        />
+      )}
+
+      {comprovanteVenda && (
+        <ModalComprovante
+          dados={comprovanteVenda}
+          onClose={() => setComprovanteVenda(null)}
+          textoBotaoFechar="Nova Venda"
         />
       )}
     </div>

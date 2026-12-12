@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { api } from "../services/api";
+import ModalComprovante, {
+  type DadosComprovante,
+} from "../components/pdv/ModalComprovante";
 
 interface Cliente {
   id: number;
@@ -89,6 +92,13 @@ export default function Vendas() {
   );
   const [cancelando, setCancelando] = useState(false);
 
+  // Modal de comprovante (reimpressão)
+  const [comprovanteVenda, setComprovanteVenda] =
+    useState<DadosComprovante | null>(null);
+  const [carregandoReciboId, setCarregandoReciboId] = useState<number | null>(
+    null,
+  );
+
   const carregarVendas = async () => {
     try {
       setLoading(true);
@@ -125,6 +135,42 @@ export default function Vendas() {
       console.error("Erro ao buscar itens da venda:", err);
     } finally {
       setLoadingItens(false);
+    }
+  };
+
+  const montarComprovante = (
+    venda: Venda,
+    itens: ItemVendaDTO[],
+  ): DadosComprovante => ({
+    vendaId: venda.id,
+    dataHora: venda.criadoEm,
+    clienteNome: venda.cliente?.nome ?? null,
+    clienteCpf: venda.cliente?.cpf ?? null,
+    operadorNome: venda.caixa?.usuario?.nome || "Operador",
+    caixaId: venda.caixa?.id ?? null,
+    formaPagamento: venda.formaPagamento,
+    statusPagamento: venda.statusPagamento,
+    valorTotal: Number(venda.valorTotal || 0),
+    itens: itens.map((item) => ({
+      nome: item.produtoNome,
+      quantidade: item.quantidade,
+      precoUnitario: Number(item.precoUnitario || 0),
+      subtotal: Number(item.subtotal || 0),
+    })),
+  });
+
+  const abrirComprovanteDaTabela = async (venda: Venda) => {
+    try {
+      setCarregandoReciboId(venda.id);
+      const resp = await api.get<ItemVendaDTO[]>(
+        `/api/vendas/${venda.id}/itens`,
+      );
+      setComprovanteVenda(montarComprovante(venda, resp.data));
+    } catch (err) {
+      console.error("Erro ao gerar comprovante:", err);
+      toast.error("Não foi possível carregar os itens para o comprovante.");
+    } finally {
+      setCarregandoReciboId(null);
     }
   };
 
@@ -384,6 +430,16 @@ export default function Vendas() {
                             Ver Itens
                           </button>
 
+                          <button
+                            onClick={() => abrirComprovanteDaTabela(venda)}
+                            disabled={carregandoReciboId === venda.id}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                          >
+                            {carregandoReciboId === venda.id
+                              ? "Gerando..."
+                              : "Recibo"}
+                          </button>
+
                           {!isCancelada && (
                             <button
                               onClick={() => setVendaParaCancelar(venda)}
@@ -534,7 +590,18 @@ export default function Vendas() {
               </div>
             </div>
 
-            <div className="p-4 bg-slate-950/50 border-t border-slate-800 flex justify-end">
+            <div className="p-4 bg-slate-950/50 border-t border-slate-800 flex justify-end gap-3">
+              <button
+                onClick={() =>
+                  setComprovanteVenda(
+                    montarComprovante(vendaSelecionada, itensVenda),
+                  )
+                }
+                disabled={loadingItens}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                Imprimir Comprovante
+              </button>
               <button
                 onClick={() => setVendaSelecionada(null)}
                 className="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition-colors"
@@ -600,6 +667,14 @@ export default function Vendas() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL DE COMPROVANTE */}
+      {comprovanteVenda && (
+        <ModalComprovante
+          dados={comprovanteVenda}
+          onClose={() => setComprovanteVenda(null)}
+        />
       )}
     </div>
   );
