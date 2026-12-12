@@ -1,5 +1,6 @@
 package pdv_api.controllers;
 
+import pdv_api.dtos.ItemVendaDTO;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 import pdv_api.dtos.DashboardResumoDTO;
@@ -40,5 +41,20 @@ public class VendaController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
         return ResponseEntity.ok(vendaService.obterResumoPagamentosPorPeriodo(dataInicio, dataFim));
+    }
+
+    @GetMapping("/{id}/itens")
+    public ResponseEntity<List<ItemVendaDTO>> listarItens(@PathVariable Long id) {
+        return ResponseEntity.ok(vendaService.listarItensDaVenda(id));
+    }
+
+    @PutMapping("/{id}/cancelar")
+    public ResponseEntity<?> cancelar(@PathVariable Long id) {
+        try {
+            Venda vendaCancelada = vendaService.cancelarVenda(id);
+            return ResponseEntity.ok(vendaCancelada);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 }

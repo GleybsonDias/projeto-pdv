@@ -11,6 +11,7 @@ import FrenteCaixa from "./pages/FrenteCaixa";
 import Produtos from "./pages/Produtos";
 import Clientes from "./pages/Clientes";
 import Usuarios from "./pages/Usuarios";
+import Vendas from "./pages/Vendas";
 
 export default function App() {
   return (
@@ -51,6 +52,18 @@ export default function App() {
               </PrivateRoute>
             }
           />
+
+          <Route
+            path="/vendas"
+            element={
+              <PrivateRoute>
+                <MainLayout>
+                  <Vendas />
+                </MainLayout>
+              </PrivateRoute>
+            }
+          />
+
           <Route
             path="/produtos"
             element={

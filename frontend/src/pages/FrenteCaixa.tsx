@@ -4,6 +4,7 @@ import { api } from "../services/api";
 import { toast } from "react-hot-toast";
 
 // Importação dos nossos novos componentes visuais!
+import ModalFecharCaixa from "../components/pdv/ModalFecharCaixa";
 import CaixaFechado from "../components/pdv/CaixaFechado";
 import CatalogoProdutos from "../components/pdv/CatalogoProdutos";
 import ResumoCarrinho from "../components/pdv/ResumoCarrinho";
@@ -38,6 +39,7 @@ export default function FrenteCaixa() {
   const [modalPagamento, setModalPagamento] = useState(false);
   const [formaPagamento, setFormaPagamento] = useState("DINHEIRO");
   const [processando, setProcessando] = useState(false);
+  const [modalFecharCaixa, setModalFecharCaixa] = useState(false);
 
   // ================= EFEITOS =================
   useEffect(() => {
@@ -93,20 +95,19 @@ export default function FrenteCaixa() {
     }
   };
 
-  const handleFecharCaixa = async () => {
+  const confirmarFechamentoCaixa = async () => {
     if (!caixaAtivo) return;
-    if (!window.confirm("Tens a certeza que queres fechar o caixa atual?"))
-      return;
 
     try {
       setProcessandoCaixa(true);
       await api.put(`/api/caixas/${caixaAtivo.id}/fechar`);
-      alert("Caixa fechado com sucesso!");
+      toast.success("Caixa fechado com sucesso!");
+      setModalFecharCaixa(false);
       setCaixaAtivo(null);
       setCarrinho([]);
     } catch (error) {
       console.error("Erro ao fechar caixa:", error);
-      alert("Erro ao fechar o caixa.");
+      toast.error("Erro ao fechar o caixa.");
     } finally {
       setProcessandoCaixa(false);
     }
@@ -296,7 +297,7 @@ export default function FrenteCaixa() {
         total={total}
         removerDoCarrinho={removerDoCarrinho}
         setModalPagamento={setModalPagamento}
-        handleFecharCaixa={handleFecharCaixa}
+        handleFecharCaixa={() => setModalFecharCaixa(true)}
         processandoCaixa={processandoCaixa}
       />
 
@@ -308,6 +309,15 @@ export default function FrenteCaixa() {
           setModalPagamento={setModalPagamento}
           handleFinalizarVenda={handleFinalizarVenda}
           processando={processando}
+        />
+      )}
+
+      {modalFecharCaixa && caixaAtivo && (
+        <ModalFecharCaixa
+          caixaId={caixaAtivo.id}
+          onClose={() => setModalFecharCaixa(false)}
+          onConfirmarFechamento={confirmarFechamentoCaixa}
+          processando={processandoCaixa}
         />
       )}
     </div>

@@ -1,5 +1,6 @@
 package pdv_api.controllers;
 
+import pdv_api.dtos.CaixaResumoDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,14 +22,12 @@ public class CaixaController {
         return caixaService.listarTodos();
     }
 
-    // Endpoint exato da documentação: /api/caixas/abrir
     @PostMapping("/abrir")
     public ResponseEntity<Caixa> abrir(@RequestBody Caixa caixa) {
         Caixa novoCaixa = caixaService.abrirCaixa(caixa);
         return ResponseEntity.status(HttpStatus.CREATED).body(novoCaixa);
     }
 
-    // Endpoint exato da documentação: /api/caixas/{id}/fechar
     @PutMapping("/{id}/fechar")
     public ResponseEntity<Caixa> fechar(@PathVariable Long id) {
         try {
@@ -36,6 +35,15 @@ public class CaixaController {
             return ResponseEntity.ok(caixaFechado);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/{id}/resumo")
+    public ResponseEntity<CaixaResumoDTO> obterResumo(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(caixaService.obterResumoCaixa(id));
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
         }
     }
 }

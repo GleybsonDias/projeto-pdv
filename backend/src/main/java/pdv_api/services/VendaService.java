@@ -1,6 +1,21 @@
 package pdv_api.services;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import pdv_api.dtos.DashboardResumoDTO;
+import pdv_api.dtos.ItemVendaDTO;
+import pdv_api.models.Caixa;
+import pdv_api.models.Cliente;
+import pdv_api.models.ItemVenda;
+import pdv_api.models.Produto;
+import pdv_api.models.Venda;
+import pdv_api.repositories.CaixaRepository;
+import pdv_api.repositories.ClienteRepository;
+import pdv_api.repositories.ItemVendaRepository;
+import pdv_api.repositories.ProdutoRepository;
+import pdv_api.repositories.VendaRepository;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -8,18 +23,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import pdv_api.models.Caixa;
-import pdv_api.models.Cliente;
-import pdv_api.models.Venda;
-import pdv_api.repositories.CaixaRepository;
-import pdv_api.repositories.ClienteRepository;
-import pdv_api.repositories.VendaRepository;
-
-import java.util.List;
 
 @Service
 public class VendaService {
@@ -32,6 +38,12 @@ public class VendaService {
 
     @Autowired
     private ClienteRepository clienteRepository;
+
+    @Autowired
+    private ItemVendaRepository itemVendaRepository;
+
+    @Autowired
+    private ProdutoRepository produtoRepository;
 
     public List<Venda> listarTodos() {
         return vendaRepository.findAll();
@@ -62,8 +74,35 @@ public class VendaService {
         return vendaRepository.save(venda);
     }
 
+    @Transactional
+    public Venda cancelarVenda(Long id) {
+        Venda venda = vendaRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Venda não encontrada."));
+
+        if ("CANCELADA".equalsIgnoreCase(venda.getStatusPagamento())) {
+            throw new RuntimeException("Esta venda já se encontra cancelada.");
+        }
+
+        // Estorna a quantidade de cada item de volta para o estoque do produto
+        List<ItemVenda> itens = itemVendaRepository.findByVendaId(id);
+        for (ItemVenda item : itens) {
+            Produto produto = item.getProduto();
+            if (produto != null && item.getQuantidade() != null) {
+                int estoqueAtual = produto.getQtdEstoque() != null ? produto.getQtdEstoque() : 0;
+                produto.setQtdEstoque(estoqueAtual + item.getQuantidade());
+                produtoRepository.save(produto);
+            }
+        }
+
+        venda.setStatusPagamento("CANCELADA");
+        return vendaRepository.save(venda);
+    }
+
     public DashboardResumoDTO obterResumoDashboard() {
-        List<Venda> vendas = vendaRepository.findAll();
+        List<Venda> vendas = vendaRepository.findAll().stream()
+                .filter(v -> !"CANCELADA".equalsIgnoreCase(v.getStatusPagamento()))
+                .collect(Collectors.toList());
+
         LocalDate hoje = LocalDate.now();
         DateTimeFormatter formatterDia = DateTimeFormatter.ofPattern("dd/MM");
 
@@ -157,6 +196,10 @@ public class VendaService {
         Map<String, Long> qtdPorForma = new LinkedHashMap<>();
 
         for (Venda v : vendas) {
+            if ("CANCELADA".equalsIgnoreCase(v.getStatusPagamento())) {
+                continue;
+            }
+
             if (dataInicio != null || dataFim != null) {
                 if (v.getCriadoEm() == null) {
                     continue;
@@ -183,5 +226,23 @@ public class VendaService {
                         entry.getValue(),
                         qtdPorForma.getOrDefault(entry.getKey(), 0L)))
                 .collect(Collectors.toList());
+    }
+
+    public List<ItemVendaDTO> listarItensDaVenda(Long vendaId) {
+        List<ItemVenda> itens = itemVendaRepository.findByVendaId(vendaId);
+        return itens.stream().map(item -> {
+            BigDecimal preco = item.getPrecoUnitario() != null ? item.getPrecoUnitario() : BigDecimal.ZERO;
+            int qtd = item.getQuantidade() != null ? item.getQuantidade() : 0;
+            BigDecimal subtotal = preco.multiply(BigDecimal.valueOf(qtd));
+
+            return new ItemVendaDTO(
+                    item.getId(),
+                    item.getProduto() != null ? item.getProduto().getId() : null,
+                    item.getProduto() != null ? item.getProduto().getNome() : "Produto removido",
+                    item.getProduto() != null ? item.getProduto().getCodigoBarras() : "-",
+                    qtd,
+                    preco,
+                    subtotal);
+        }).collect(Collectors.toList());
     }
 }
