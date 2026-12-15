@@ -1,35 +1,34 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
+import { useCaixa } from "../contexts/CaixaContext";
 import { api } from "../services/api";
 import { toast } from "react-hot-toast";
 import ModalComprovante, {
   type DadosComprovante,
 } from "../components/pdv/ModalComprovante";
 
-// Importação dos nossos novos componentes visuais!
+// Importação dos componentes visuais
 import ModalFecharCaixa from "../components/pdv/ModalFecharCaixa";
 import CaixaFechado from "../components/pdv/CaixaFechado";
 import CatalogoProdutos from "../components/pdv/CatalogoProdutos";
 import ResumoCarrinho from "../components/pdv/ResumoCarrinho";
 import ModalCheckout from "../components/pdv/ModalCheckout";
 
-// Importação das tipagens para manter o TypeScript feliz
+// Importação das tipagens
 import type { Produto } from "../components/pdv/CatalogoProdutos";
 import type { ItemCarrinho } from "../components/pdv/ResumoCarrinho";
 
-interface Caixa {
-  id: number;
-  saldoInicial: number;
-  status: string;
-  dataAbertura: string;
-}
-
 export default function FrenteCaixa() {
   const { usuario } = useAuth();
+  const {
+    caixaAtivo,
+    verificandoCaixa,
+    erroCaixa,
+    atualizarStatusCaixa,
+    setCaixaAtivo,
+  } = useCaixa();
 
   // ================= ESTADOS =================
-  const [caixaAtivo, setCaixaAtivo] = useState<Caixa | null>(null);
-  const [verificandoCaixa, setVerificandoCaixa] = useState(true);
   const [saldoInicial, setSaldoInicial] = useState("");
   const [processandoCaixa, setProcessandoCaixa] = useState(false);
 
@@ -48,40 +47,28 @@ export default function FrenteCaixa() {
 
   // ================= EFEITOS =================
   useEffect(() => {
-    verificarStatusCaixa();
-  }, []);
+    atualizarStatusCaixa();
+  }, [atualizarStatusCaixa]);
+
+  useEffect(() => {
+    if (caixaAtivo) {
+      carregarCatalogo();
+    }
+  }, [caixaAtivo?.id]);
 
   // ================= LÓGICA DE NEGÓCIO =================
-  const verificarStatusCaixa = async () => {
-    try {
-      setVerificandoCaixa(true);
-      const response = await api.get("/api/caixas");
-      const caixaAberto = response.data.find(
-        (c: Caixa) => c.status === "ABERTO",
-      );
-
-      if (caixaAberto) {
-        setCaixaAtivo(caixaAberto);
-        carregarCatalogo();
-      } else {
-        setCaixaAtivo(null);
-      }
-    } catch (err) {
-      console.error("Erro ao verificar caixa:", err);
-      setErro("Falha ao comunicar com o servidor para verificar o caixa.");
-    } finally {
-      setVerificandoCaixa(false);
-    }
-  };
-
   const handleAbrirCaixa = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usuario?.uid)
-      return alert("Erro de autenticação: Utilizador não identificado.");
+    if (!usuario?.uid) {
+      toast.error("Erro de autenticação: Utilizador não identificado.");
+      return;
+    }
 
     const saldoNum = Number(saldoInicial.replace(",", "."));
-    if (isNaN(saldoNum) || saldoNum < 0)
-      return alert("Por favor, insere um saldo inicial válido.");
+    if (isNaN(saldoNum) || saldoNum < 0) {
+      toast.error("Por favor, insere um saldo inicial válido.");
+      return;
+    }
 
     try {
       setProcessandoCaixa(true);
@@ -90,11 +77,12 @@ export default function FrenteCaixa() {
         status: "ABERTO",
         usuario: { id: usuario.uid },
       });
-      verificarStatusCaixa();
+      await atualizarStatusCaixa();
+      toast.success("Caixa aberto com sucesso!");
       setSaldoInicial("");
     } catch (error) {
       console.error("Erro ao abrir caixa:", error);
-      alert("Erro ao abrir o caixa. Verifica a consola.");
+      toast.error("Erro ao abrir o caixa. Verifica a consola.");
     } finally {
       setProcessandoCaixa(false);
     }
@@ -121,6 +109,7 @@ export default function FrenteCaixa() {
   const carregarCatalogo = async () => {
     try {
       setLoading(true);
+      setErro("");
       const response = await api.get("/api/produtos");
       setProdutos(response.data);
     } catch (err) {
@@ -221,6 +210,7 @@ export default function FrenteCaixa() {
         clienteCpf: vendaCriada.cliente?.cpf ?? null,
         operadorNome:
           vendaCriada.caixa?.usuario?.nome ||
+          caixaAtivo.usuario?.nome ||
           usuario?.displayName ||
           usuario?.email ||
           "Operador",
@@ -235,10 +225,6 @@ export default function FrenteCaixa() {
           subtotal: item.produto.preco * item.quantidade,
         })),
       });
-
-      setModalPagamento(false);
-      setCarrinho([]);
-      toast.success("Venda finalizada com sucesso! 🎉");
 
       setModalPagamento(false);
       setCarrinho([]);
@@ -318,7 +304,7 @@ export default function FrenteCaixa() {
         pesquisa={pesquisa}
         setPesquisa={setPesquisa}
         loading={loading}
-        erro={erro}
+        erro={erro || erroCaixa}
         produtosFiltrados={produtosFiltrados}
         adicionarAoCarrinho={adicionarAoCarrinho}
       />

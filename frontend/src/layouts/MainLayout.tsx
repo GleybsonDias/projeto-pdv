@@ -1,7 +1,16 @@
 import React from "react";
-import { useNavigate, NavLink } from "react-router-dom";
+import { useNavigate, NavLink, Link } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../assets/config/firebase";
+import { useAuth } from "../contexts/AuthContext";
+import { useCaixa } from "../contexts/CaixaContext";
+
+const obterIniciais = (nome: string) => {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "OP";
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+};
 
 export default function MainLayout({
   children,
@@ -9,12 +18,20 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  const { caixaAtivo, verificandoCaixa } = useCaixa();
+
+  const nomeOperador =
+    caixaAtivo?.usuario?.nome ||
+    usuario?.displayName ||
+    usuario?.email?.split("@")[0] ||
+    "Operador Caixa";
+
+  const iniciaisOperador = obterIniciais(nomeOperador);
 
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      // O PrivateRoute vai detetar a saída e redirecionar para /login automaticamente,
-      // mas podemos forçar a navegação por segurança.
       navigate("/login");
     } catch (error) {
       console.error("Erro ao fazer logout:", error);
@@ -215,23 +232,50 @@ export default function MainLayout({
           <h2 className="text-lg font-semibold text-slate-200">
             Painel de Controlo
           </h2>
+
           <div className="flex items-center gap-3">
             <div className="flex flex-col text-right">
               <span className="text-sm font-semibold text-slate-200">
-                Operador Caixa
+                {nomeOperador}
               </span>
-              <span className="text-xs text-green-400 font-medium flex items-center justify-end gap-1">
-                <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                Caixa Aberto
-              </span>
+
+              <Link
+                to="/pdv"
+                title={
+                  caixaAtivo
+                    ? `Ir para o Frente de Caixa (Caixa #${caixaAtivo.id})`
+                    : "Clique para abrir o caixa"
+                }
+                className="text-xs font-medium flex items-center justify-end gap-1.5 hover:opacity-80 transition-opacity"
+              >
+                {verificandoCaixa ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-slate-500 animate-pulse"></span>
+                    <span className="text-slate-400">Verificando caixa...</span>
+                  </>
+                ) : caixaAtivo ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span className="text-emerald-400">
+                      Caixa Aberto #{caixaAtivo.id}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                    <span className="text-red-400">Caixa Fechado</span>
+                  </>
+                )}
+              </Link>
             </div>
+
             <div className="w-10 h-10 rounded-full bg-indigo-600 border-2 border-indigo-400 flex items-center justify-center text-sm font-bold shadow-lg shadow-indigo-600/20">
-              OP
+              {iniciaisOperador}
             </div>
           </div>
         </header>
 
-        {/* Conteúdo da Página (onde o Dashboard vai ser injetado) */}
+        {/* Conteúdo da Página */}
         <main className="flex-1 overflow-y-auto p-8 relative">{children}</main>
       </div>
     </div>
