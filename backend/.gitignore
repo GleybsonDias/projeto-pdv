@@ -36,3 +36,6 @@ build/
 src/main/resources/env.properties
 .idea/
 src/main/resources/firebase-service-account.json
+
+MP_ACCESS_TOKEN_PIX=TEST-3554425034178890-111722-ccb5048b630caa786ad7c2762d08a87a-3853145055
+MP_ACCESS_TOKEN_LINK=APP_USR-600160239322543-111800-5c8e45420b25387dd55b26a5809bd417-3857264316
